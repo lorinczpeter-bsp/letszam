@@ -507,11 +507,70 @@ def pdf_export(frame, month, source, config=None):
     return output.getvalue()
 
 
+NAVY, BG, BORDER, MUTED = '#2A3756', '#F4F5F8', '#E3E6EC', '#5B6475'
+ASSETS = Path(__file__).parent / 'assets'
+
+
+def asset64(name):
+    from base64 import b64encode
+    return b64encode((ASSETS / name).read_bytes()).decode()
+
+
+def brand(st):
+    """A2 arculat: navy felső sáv logóval és morzsamenüvel, teljes szélességű tartalom."""
+    fonts = ''.join(f'@font-face{{font-family:{fam};src:url(data:font/ttf;base64,{asset64(fn)})}}'
+                    for fam, fn in [('Fira', 'FiraSans-Regular.ttf'), ('Montserrat', 'Montserrat.ttf')])
+    st.markdown('<style>' + fonts + f'''
+    html,body,.stApp{{font-family:Fira,sans-serif;color:#1F2937}}
+    .stApp{{background:{BG}}}
+    header[data-testid="stHeader"]{{display:none}}
+    [data-testid="stSidebar"],[data-testid="collapsedControl"]{{display:none}}
+    .block-container{{padding-top:0;max-width:1360px}}
+    h1,h2,h3,h4{{font-family:Montserrat,sans-serif!important;color:{NAVY}}}
+    h2,h3{{font-size:22px!important}}
+    .topbar{{background:{NAVY};color:#fff;margin:0 calc(50% - 50vw) 24px;padding:0 calc(50vw - 50% + 1rem)}}
+    .topbar-in{{min-height:64px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}}
+    .topbar img{{height:40px;background:#fff;border-radius:8px;padding:2px}}
+    .crumb{{display:flex;align-items:center;gap:10px;font-size:14px}}
+    .crumb .apps{{background:rgba(255,255,255,.08);padding:9px 14px;border-radius:10px}}
+    .crumb .sep{{color:#7D88A3}} .crumb .cur{{color:{YELLOW};font-weight:600}}
+    .pagehead h1{{margin:0;font-size:28px!important;letter-spacing:-.01em}}
+    .pagehead p{{margin:4px 0 0;color:{MUTED};font-size:14px}}
+    .kpi{{background:#fff;border:1px solid {BORDER};border-radius:14px;padding:18px 20px;height:100%;
+          display:flex;flex-direction:column;gap:8px}}
+    .kpi.dark{{background:{NAVY};border-color:{NAVY};color:#fff}}
+    .kpi .l{{font-size:13px;color:{MUTED}}} .kpi.dark .l{{color:#C9D0DF}}
+    .kpi .v{{font-family:Montserrat,sans-serif;font-weight:700;font-size:30px;color:{NAVY};
+             font-variant-numeric:tabular-nums;letter-spacing:-.02em}}
+    .kpi.dark .v{{color:#fff}}
+    [data-testid="stTabs"] button[role="tab"]{{font-size:15px;height:44px}}
+    [data-testid="stTabs"] [aria-selected="true"]{{color:{NAVY};font-weight:600}}
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"]{{background:{NAVY}}}
+    div.stDownloadButton>button,div.stButton>button[kind="primary"],[data-testid="stFormSubmitButton"]>button{{background:{YELLOW};
+        color:{NAVY};border:0;border-radius:10px;font-weight:600;min-height:44px}}
+    [data-testid="stExpander"],[data-testid="stFileUploader"]{{background:#fff;border-radius:12px}}
+    [data-testid="stExpander"] summary p{{font-family:Montserrat,sans-serif;font-weight:600;font-size:17px;color:{NAVY}}}
+    [data-testid="stAlert"]{{border-radius:12px}}
+    </style>''', unsafe_allow_html=True)
+    st.markdown(f'''<div class="topbar"><div class="topbar-in">
+      <img src="data:image/png;base64,{asset64('logo_ui.png')}" alt="Bábolna Sped">
+      <div class="crumb"><span class="apps">Alkalmazások</span><span class="sep">/</span>
+      <span class="cur">Sofőrlétszám</span></div></div></div>''', unsafe_allow_html=True)
+    st.markdown('<div class="pagehead"><h1>Sofőrlétszám</h1>'
+                '<p>Bábolna Sped Kft. • Agroorg havi létszámkimutatás</p></div>', unsafe_allow_html=True)
+    st.write('')
+
+
+def kpi(col, label, value, dark=False):
+    col.markdown(f'<div class="kpi{" dark" if dark else ""}"><span class="l">{label}</span>'
+                 f'<span class="v">{value}</span></div>', unsafe_allow_html=True)
+
+
 def main():
     import streamlit as st
-    st.set_page_config(page_title='Bábolna Sped | Sofőrlétszám', layout='wide')
-    st.title('Sofőrlétszám')
-    st.caption('Bábolna Sped Kft. • Agroorg havi létszámkimutatás')
+    st.set_page_config(page_title='Bábolna Sped | Sofőrlétszám', page_icon=str(ASSETS / 'logo_ui.png'), layout='wide',
+                       initial_sidebar_state='collapsed')
+    brand(st)
     if 'category_config' not in st.session_state:
         st.session_state['category_config'] = default_config()
         st.session_state['config_revision'] = 0
@@ -533,7 +592,8 @@ def main():
                 st.error(str(error))
     config = st.session_state['category_config']
     categories = config['Kategória'].tolist()
-    uploaded = st.file_uploader('Agroorg-export feltöltése', type=['xls', 'xlsx', 'csv'])
+    with st.expander('Forrásfájl', expanded=True):
+        uploaded = st.file_uploader('Agroorg-export feltöltése', type=['xls', 'xlsx', 'csv'])
     if uploaded is None:
         st.info('Töltsd fel a havi Agroorg-exportot. Minden dolgozó megjelenik. A 8417 FEOR alapbesorolása Nemzetközis, más FEOR esetén Kihagyás. A 0 keresetűek láthatók maradnak, de kimaradnak a számításból.')
         return
@@ -548,7 +608,8 @@ def main():
         if st.session_state['base'].empty:
             st.info('A fájlban nincs dolgozó.')
             return
-        period = st.date_input('Elszámolási hónap – a kiválasztott dátum hónapja számít', key='period')
+        with st.expander('Elszámolási hónap', expanded=True):
+            period = st.date_input('Elszámolási hónap – a kiválasztott dátum hónapja számít', key='period')
         month = period.strftime('%Y-%m')
         with st.expander('Korábbi besorolások visszatöltése'):
             st.write('A besorolásokat törzsszám alapján vesszük át. Az aktuális havi 0 Ft kereset mindig kötelező kizárás. A megjegyzések csak azonos elszámolási hónapból tölthetők vissza.')
@@ -650,10 +711,11 @@ def main():
                 st.caption('Egyes dolgozóknál hiányzik a belépési dátum; náluk az időszak ellenőrzése nem teljes.')
         calculated = calculate(edited, config)
         st.subheader('Eredmény')
-        n, b, total = st.columns(3)
-        n.metric('Nemzetközi súlyozott létszám', f'{calculated["Nemzetközi"].sum():.4f}'.replace('.', ',') + ' fő')
-        b.metric('Belföldi súlyozott létszám', f'{calculated["Belföldi"].sum():.4f}'.replace('.', ',') + ' fő')
-        total.metric('Összes súlyozott létszám', f'{calculated[["Nemzetközi", "Belföldi"]].sum().sum():.4f}'.replace('.', ',') + ' fő')
+        total, n, b = st.columns(3)
+        kpi(total, 'Összes súlyozott létszám', f'{calculated[["Nemzetközi", "Belföldi"]].sum().sum():.4f}'.replace('.', ',') + ' fő', dark=True)
+        kpi(n, 'Nemzetközi súlyozott létszám', f'{calculated["Nemzetközi"].sum():.4f}'.replace('.', ',') + ' fő')
+        kpi(b, 'Belföldi súlyozott létszám', f'{calculated["Belföldi"].sum():.4f}'.replace('.', ',') + ' fő')
+        st.write('')
         included = ~edited['Besorolás'].isin(EXCLUDED)
         st.caption(f'Forrás: {len(edited)} személy • Besorolt: {included.sum()} • Pozitív alaplétszámú besorolt: '
                    f'{(included & edited["Alaplétszám"].gt(0)).sum()} • Kihagyott: {(~included).sum()}')
