@@ -518,6 +518,7 @@ def asset64(name):
 
 def brand(st):
     """A2 arculat: navy felső sáv logóval és morzsamenüvel, teljes szélességű tartalom."""
+    from bsp_guard import portal_link_html
     fonts = ''.join(f'@font-face{{font-family:{fam};src:url(data:font/ttf;base64,{asset64(fn)})}}'
                     for fam, fn in [('Fira', 'FiraSans-Regular.ttf'), ('Montserrat', 'Montserrat.ttf')])
     st.markdown('<style>' + fonts + f'''
@@ -554,7 +555,7 @@ def brand(st):
     </style>''', unsafe_allow_html=True)
     st.markdown(f'''<div class="topbar"><div class="topbar-in">
       <img src="data:image/png;base64,{asset64('logo_ui.png')}" alt="Bábolna Sped">
-      <div class="crumb"><span class="apps">Alkalmazások</span><span class="sep">/</span>
+      <div class="crumb">{portal_link_html()}<span class="sep">/</span>
       <span class="cur">Sofőrlétszám</span></div></div></div>''', unsafe_allow_html=True)
     st.markdown('<div class="pagehead"><h1>Sofőrlétszám</h1>'
                 '<p>Bábolna Sped Kft. • Agroorg havi létszámkimutatás</p></div>', unsafe_allow_html=True)
@@ -571,6 +572,9 @@ def main():
     st.set_page_config(page_title='Bábolna Sped | Sofőrlétszám', page_icon=str(ASSETS / 'logo_ui.png'), layout='wide',
                        initial_sidebar_state='collapsed')
     brand(st)
+    from bsp_guard import auth_configured, require_access
+    if auth_configured():  # Google-belépés + jogosultság a portál táblájából
+        require_access('letszam')
     if 'category_config' not in st.session_state:
         st.session_state['category_config'] = default_config()
         st.session_state['config_revision'] = 0
