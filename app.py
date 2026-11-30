@@ -519,6 +519,10 @@ def asset64(name):
 def brand(st):
     """A2 arculat: navy felső sáv logóval és morzsamenüvel, teljes szélességű tartalom."""
     import sugo
+    import bsp_guard
+    if not hasattr(bsp_guard, 'help_html'):  # Streamlit Cloud frissítés után a régi modul maradhat a memóriában
+        import importlib
+        importlib.reload(bsp_guard)
     from bsp_guard import help_html, portal_link_html
     fonts = ''.join(f'@font-face{{font-family:{fam};src:url(data:font/ttf;base64,{asset64(fn)})}}'
                     for fam, fn in [('Fira', 'FiraSans-Regular.ttf'), ('Montserrat', 'Montserrat.ttf')])
